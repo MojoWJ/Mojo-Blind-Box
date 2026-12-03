@@ -79,3 +79,5 @@
 #case-image{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;z-index:0}
 #hotspots{position:absolute;inset:0;z-index:1}
 @media(max-width:380px){.select-footer{gap:10px;font-size:12px}.select-footer #back-series{font-size:12px;padding:10px 12px}}
+/* Hinge the lid along the front's top edge so perspective cannot widen the seam. */
+.box-lid{top:auto;bottom:68%;left:0;right:0;width:100%;transform-origin:center bottom;transform:rotateX(28deg)}
