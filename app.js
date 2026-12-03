@@ -11,13 +11,34 @@ function cancel(){epoch++;cancelAnimationFrame(autoFrame);drag=null;}
 function tone(freq=600,duration=.12){if(!audioOn)return;try{audioContext??=new(window.AudioContext||window.webkitAudioContext)();audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(.055,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+duration);osc.connect(gain).connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+duration);}catch{}}
 function countUpdate(){const total=SERIES.reduce((sum,s,si)=>sum+s.items.filter((_,i)=>Number(collected[key(si,i)])>0).length,0);$('count').textContent=total;}
 function home(){cancel();$('album').close();$('celebration').close();$('world').style.transform='';setPhase('welcome');$('home').blur();say('老师，请问您想买哪一款盲盒？请选择1.0系列或2.0系列。');}
+// Give the image and its clickable overlay one explicit, shared rectangle.
+// This avoids percentage image heights collapsing in mobile WebKit flex layouts.
+function fitCase(){
+ const image=$('case-image'),frame=$('case-frame'),selection=$('selection');
+ const ratio=image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:1;
+ const heading=selection.querySelector('.select-heading'),footer=selection.querySelector('.select-footer');
+ const width=selection.clientWidth||window.innerWidth||390;
+ const height=selection.clientHeight||window.innerHeight||700;
+ const headingHeight=heading?.getBoundingClientRect().height||120;
+ const footerHeight=footer?.getBoundingClientRect().height||55;
+ const availableHeight=Math.max(100,height-headingHeight-footerHeight-134);
+ const fittedWidth=Math.max(1,Math.min(620,width-40,availableHeight*ratio));
+ frame.style.width=fittedWidth+'px';frame.style.height=(fittedWidth/ratio)+'px';
+ frame.style.setProperty('--case-ratio',ratio);
+}
+window.addEventListener?.('resize',fitCase);
+window.visualViewport?.addEventListener('resize',fitCase);
+if(typeof ResizeObserver!=='undefined'){
+ const caseObserver=new ResizeObserver(()=>{if(phase==='select'||phase==='zooming')fitCase();});
+ caseObserver.observe($('selection'));
+}
 function selectSeries(index,zoom=true){
  cancel();seriesIndex=index;const s=SERIES[index],token=epoch;game.style.setProperty('--accent',s.color);game.dataset.series=String(index);
  $('series-caption').textContent=`${s.title} · ${s.items.length} 款`;
  $('probability').textContent=`每款概率 1/${s.items.length} · 独立随机`;
  for(const n of [s.lid,s.front]){const preview=new Image();preview.src=asset(n);}
- const image=$('case-image');image.src=asset(s.case);image.alt=`${s.title}端盒，${s.items.length}个可选盲盒`;
- const ratio=()=>{$('case-frame').style.setProperty('--case-ratio',image.naturalWidth/image.naturalHeight);};image.onload=ratio;if(image.complete&&image.naturalWidth)ratio();
+ const image=$('case-image');image.onload=fitCase;image.src=asset(s.case);image.alt=`${s.title}端盒，${s.items.length}个可选盲盒`;
+ fitCase();
  const spots=$('hotspots');spots.replaceChildren();
  for(let row=0;row<2;row++)for(let col=0;col<s.cols;col++){
   const n=row*s.cols+col,button=document.createElement('button');button.className='pick';button.textContent=n+1;button.setAttribute('aria-label',`选择${s.title}第${row+1}排第${col+1}盒`);
@@ -27,7 +48,7 @@ function selectSeries(index,zoom=true){
   button.style.left=x+'%';button.style.top=y+'%';button.style.animationDelay=(n*.13)+'s';button.onclick=()=>pick(n);spots.append(button);
  }
  $('world').style.transform=`scale(2.35) translate(${index===0?12:-12}%,-27%)`;
- if(zoom){setPhase('zooming');tone(440);setTimeout(()=>{if(epoch!==token)return;setPhase('select');say(`已来到${s.title}，请选择一个闪光圆圈。`);spots.querySelector('button')?.focus({preventScroll:true});},1050);}else{setPhase('select');spots.querySelector('button')?.focus({preventScroll:true});}
+ if(zoom){setPhase('zooming');fitCase();tone(440);setTimeout(()=>{if(epoch!==token)return;setPhase('select');say(`已来到${s.title}，请选择一个闪光圆圈。`);spots.querySelector('button')?.focus({preventScroll:true});},1050);}else{setPhase('select');fitCase();spots.querySelector('button')?.focus({preventScroll:true});}
 }
 function pick(n){
  if(phase!=='select')return;cancel();chosenBox=n;tear=0;const s=SERIES[seriesIndex];

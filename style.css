@@ -73,3 +73,9 @@
 .topbar .top-left-actions,.topbar .top-actions{display:flex;align-items:center;gap:6px;min-width:0}
 .topbar .glass,.topbar .game-notice-entry{width:72px;flex:0 1 72px}
 @media(max-width:340px){.topbar .top-left-actions,.topbar .top-actions{gap:4px}.topbar .glass,.topbar .game-notice-entry{width:68px;flex-basis:68px}}
+
+/* Explicit image bounds keep mobile Safari's box art and hotspots together. */
+#case-frame{flex:0 0 auto;max-height:none;isolation:isolate}
+#case-image{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;z-index:0}
+#hotspots{position:absolute;inset:0;z-index:1}
+@media(max-width:380px){.select-footer{gap:10px;font-size:12px}.select-footer #back-series{font-size:12px;padding:10px 12px}}
