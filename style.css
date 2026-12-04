@@ -92,3 +92,7 @@
 #surprise-video{display:block;width:100%;max-height:65dvh;object-fit:contain;background:#111;border-radius:12px}#surprise-video-status{font-size:13px;line-height:1.6;margin-top:10px}#retry-surprise-video{padding:10px 18px;border-radius:24px;background:#afc66e;color:#284516;margin-top:10px}
 #surprise-video-button{background:#dcebb3;color:#476b27;border:1px solid #afc66e}
 @media(max-width:500px){.celebrate-actions #surprise-video-button{padding:12px 17px;font-size:14px}}
+
+/* Avoid filter/isolated compositing around the case on iOS WebKit. */
+#case-frame{filter:none;isolation:auto;overflow:visible}
+#case-image{position:relative;inset:auto;width:100%;height:auto;object-fit:contain;z-index:auto;opacity:1;visibility:visible}
