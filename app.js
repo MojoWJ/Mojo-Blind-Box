@@ -122,7 +122,7 @@ const celebrations=[
 ];
 function showCelebration(si=0){
 
- $('surprise-video-button').hidden=si!==1;
+ $('surprise-video-button').hidden=si!==1;if(si===1)warmSurpriseVideo();
  const config=celebrations[si],party=$('fruit-party');party.replaceChildren();party.className='fruit-party'+(si===1?' cake-party':'');
  $('celebration').setAttribute('data-celebration-series',si);
  $('celebrate-eyebrow').textContent=`${si+1}.0 SERIES · 全员到齐`;
@@ -165,7 +165,7 @@ async function playSurpriseVideo(){
  try{await $('surprise-video').play();}catch{$('surprise-video-status').textContent='请点击播放按钮继续；若无法播放，请检查网络后重试。';$('retry-surprise-video').hidden=false;}
 }
 $('surprise-video-button').onclick=()=>{
- const video=$('surprise-video');video.src='assets/ashin-hbd-mobile.mp4';video.preload='auto';video.currentTime=0;video.muted=false;video.load();
+ const video=$('surprise-video');warmSurpriseVideo();video.currentTime=0;video.muted=false;
  $('surprise-video-dialog').showModal();playSurpriseVideo();
 };
 $('surprise-video').addEventListener('ended',returnFromSurprise);
@@ -177,3 +177,8 @@ $('surprise-video-dialog').addEventListener('close',stopSurpriseVideo);
 $('surprise-video').addEventListener('waiting',()=>{$('surprise-video-status').textContent='视频正在缓冲，请稍候；长时间未开始可点击重新加载。';$('retry-surprise-video').hidden=false;$('retry-surprise-video').textContent='重新加载视频';});
 $('surprise-video').addEventListener('playing',()=>{$('surprise-video-status').textContent='';$('retry-surprise-video').hidden=true;});
 $('surprise-video').addEventListener('stalled',()=>{$('surprise-video-status').textContent='网络较慢，视频正在等待下载，可点击重新加载。';$('retry-surprise-video').hidden=false;});
+
+function warmSurpriseVideo(){
+ const video=$('surprise-video');
+ if(!(video.src||'').includes('ashin-hbd-lite.mp4')){video.preload='auto';video.src='assets/ashin-hbd-lite.mp4';video.load?.();}
+}
