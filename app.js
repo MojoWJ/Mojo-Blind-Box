@@ -120,6 +120,7 @@ const celebrations=[
 ];
 function showCelebration(si=0){
 
+ $('surprise-video-button').hidden=si!==1;
  const config=celebrations[si],party=$('fruit-party');party.replaceChildren();party.className='fruit-party'+(si===1?' cake-party':'');
  $('celebration').setAttribute('data-celebration-series',si);
  $('celebrate-eyebrow').textContent=`${si+1}.0 SERIES · 全员到齐`;
@@ -145,3 +146,28 @@ $('confirm-clear').onclick=()=>{
  collected={};countUpdate();home();album();
  $('clear-status').textContent='收藏和拆盒记录已清空。';say('两个系列的收藏和拆盒记录已清空。');$('clear-collection').focus({preventScroll:true});
 };
+
+document.addEventListener?.('keydown',e=>{if(e.key==='Tab')game.classList.add('keyboard-navigation');});
+document.addEventListener?.('pointerdown',()=>game.classList.remove('keyboard-navigation'));
+
+function stopSurpriseVideo(){
+ const video=$('surprise-video');video.pause();video.removeAttribute('src');video.load();
+}
+function returnFromSurprise(){
+ const video=$('surprise-video');
+ if(video.webkitDisplayingFullscreen)video.webkitExitFullscreen?.();
+ stopSurpriseVideo();$('surprise-video-dialog').close();$('surprise-video-button').focus({preventScroll:true});
+}
+async function playSurpriseVideo(){
+ $('surprise-video-status').textContent='';$('retry-surprise-video').hidden=true;
+ try{await $('surprise-video').play();}catch{$('surprise-video-status').textContent='请点击播放按钮继续；若无法播放，请检查网络后重试。';$('retry-surprise-video').hidden=false;}
+}
+$('surprise-video-button').onclick=()=>{
+ const video=$('surprise-video');video.src='assets/ashin-hbd.mp4';video.currentTime=0;video.muted=false;
+ $('surprise-video-dialog').showModal();playSurpriseVideo();
+};
+$('surprise-video').addEventListener('ended',returnFromSurprise);
+$('surprise-video').addEventListener('error',()=>{$('surprise-video-status').textContent='视频暂时无法加载，请检查网络或返回后重试。';});
+$('close-surprise-video').onclick=returnFromSurprise;
+$('retry-surprise-video').onclick=playSurpriseVideo;
+$('surprise-video-dialog').addEventListener('close',stopSurpriseVideo);
