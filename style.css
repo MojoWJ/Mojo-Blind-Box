@@ -81,3 +81,5 @@
 @media(max-width:380px){.select-footer{gap:10px;font-size:12px}.select-footer #back-series{font-size:12px;padding:10px 12px}}
 /* Hinge the lid along the front's top edge so perspective cannot widen the seam. */
 .box-lid{top:auto;bottom:68%;left:0;right:0;width:100%;transform-origin:center bottom;transform:rotateX(28deg)}
+
+.clear-collection-footer{text-align:center;padding:8px 0 0}.clear-collection-footer #clear-collection{background:transparent;color:#829971;text-decoration:underline;text-underline-offset:3px;font-size:14px;padding:10px 16px}.clear-collection-footer #clear-confirmation{margin:10px 0;padding:16px;background:#f4ecd9;border:1px solid #e5d5b8;border-radius:14px;font-size:14px;line-height:1.7}.clear-confirm-actions{display:flex;justify-content:center;gap:12px;margin-top:12px}.clear-confirm-actions button{border-radius:25px;padding:9px 18px;background:white;color:#6b5538}#confirm-clear{background:#9b4937;color:white}#clear-status{font-size:13px;color:#71815e;line-height:1.6;margin-top:6px}

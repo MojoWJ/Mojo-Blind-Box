@@ -84,6 +84,7 @@ handle.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||phase
 handle.addEventListener('pointerup',()=>{drag=null;});handle.addEventListener('pointercancel',()=>{drag=null;});handle.addEventListener('lostpointercapture',()=>{drag=null;});
 handle.addEventListener('keydown',e=>{if(phase!=='opening')return;if(['ArrowRight','ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();setProgress(tear+.12);}if(e.key==='End'){e.preventDefault();setProgress(1);}});
 function album(){
+ $('clear-confirmation').hidden=true;$('clear-status').textContent='';
  const grid=$('album-grid');grid.replaceChildren();
  let totalUnique=0;
  SERIES.forEach((s,si)=>{
@@ -136,3 +137,11 @@ $('close-celebration').onclick=()=>{$('celebration').close();};
 
 $('game-notice').onclick=()=>$('notice-dialog').showModal();
 $('close-notice').onclick=()=>{$('notice-dialog').close();$('game-notice').focus({preventScroll:true});};
+
+$('clear-collection').onclick=()=>{$('clear-confirmation').hidden=false;$('clear-status').textContent='';$('cancel-clear').focus({preventScroll:true});};
+$('cancel-clear').onclick=()=>{$('clear-confirmation').hidden=true;$('clear-collection').focus({preventScroll:true});};
+$('confirm-clear').onclick=()=>{
+ try{storage.setItem('mojo-collection-v1','{}');}catch{$('clear-status').textContent='暂时无法保存，请稍后重试。';return;}
+ collected={};countUpdate();home();album();
+ $('clear-status').textContent='收藏和拆盒记录已清空。';say('两个系列的收藏和拆盒记录已清空。');$('clear-collection').focus({preventScroll:true});
+};
