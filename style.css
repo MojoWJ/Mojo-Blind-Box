@@ -96,3 +96,7 @@
 /* Avoid filter/isolated compositing around the case on iOS WebKit. */
 #case-frame{filter:none;isolation:auto;overflow:visible}
 #case-image{position:relative;inset:auto;width:100%;height:auto;object-fit:contain;z-index:auto;opacity:1;visibility:visible}
+
+#dismiss-celebration{position:absolute;right:12px;top:12px;width:30px;height:30px;font-size:21px;background:#ffffffb3;color:#6c8752}
+
+.video-credit{font-size:12px;line-height:1.6;color:#806b4d;margin:10px 0 0}

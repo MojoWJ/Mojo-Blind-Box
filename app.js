@@ -34,8 +34,11 @@ if(typeof ResizeObserver!=='undefined'){
  const caseObserver=new ResizeObserver(()=>{if(phase==='select'||phase==='zooming')fitCase();});
  caseObserver.observe($('selection'));
 }
+function resetPrizeImage(){
+ const image=$('prize');image.hidden=true;image.onload=null;image.onerror=null;image.removeAttribute?.('src');image.alt='';
+}
 function selectSeries(index,zoom=true){
- cancel();seriesIndex=index;const s=SERIES[index],token=epoch;game.style.setProperty('--accent',s.color);game.dataset.series=String(index);
+ cancel();resetPrizeImage();seriesIndex=index;const s=SERIES[index],token=epoch;game.style.setProperty('--accent',s.color);game.dataset.series=String(index);
  $('series-caption').textContent=`${s.title} · ${s.items.length} 款`;
  $('probability').textContent=`每款概率 1/${s.items.length} · 独立随机`;
  for(const n of [s.lid,s.front]){const preview=new Image();preview.src=asset(n);}
@@ -68,14 +71,21 @@ function finishTear(){
  $('auto-tear').disabled=true;$('auto-tear').hidden=true;$('tear-title').textContent='惊喜马上揭晓…';$('tear-help').textContent='盒盖打开了！';$('open-box').classList.add('is-open');
  tone(760,.15);setTimeout(()=>tone(980,.25),130);
  const prizeIndex=uniformIndex(SERIES[seriesIndex].items.length);
+ const preview=new Image();preview.src=asset(SERIES[seriesIndex].items[prizeIndex][1]);
  setTimeout(()=>{if(epoch!==token)return;reveal(prizeIndex);},950);
 }
 function reveal(i){
  const completedSeries=seriesIndex,statsBefore=collectionStats(collected,completedSeries);
  const wasComplete=statsBefore.unique===statsBefore.total;
  const s=SERIES[seriesIndex],[name,file]=s.items[i],id=key(seriesIndex,i),previous=Number(collected[id])||0;collected[id]=previous+1;try{storage.setItem('mojo-collection-v1',JSON.stringify(collected));}catch{}
- const image=$('prize');image.src=asset(file);image.alt=name;$('prize-name').textContent=name;$('new-badge').textContent=previous?'又见面啦 · 已拥有 '+collected[id]+' 个':'NEW · 新朋友加入收藏';$('prize-subtitle').textContent=`${s.title} · ${s.kind} · 每款概率 1/${s.items.length}`;
- countUpdate();makeConfetti();setPhase('result');$('again').focus({preventScroll:true});say(`拆到了${name}！${previous?'这是重复款。':'新款已加入收藏。'}`);
+ const image=$('prize'),imageToken=epoch;image.hidden=true;
+ const showLoadedPrize=()=>{
+  if(epoch!==imageToken||phase!=='result'||!image.complete||!image.naturalWidth)return;
+  const show=()=>{if(epoch===imageToken&&phase==='result')image.hidden=false;};
+  if(image.decode)image.decode().then(show).catch(()=>{if(image.complete&&image.naturalWidth)show();});else show();
+ };
+ image.onload=showLoadedPrize;image.src=asset(file);image.alt=name;$('prize-name').textContent=name;$('new-badge').textContent=previous?'又见面啦 · 已拥有 '+collected[id]+' 个':'NEW · 新朋友加入收藏';$('prize-subtitle').textContent=`${s.title} · ${s.kind} · 每款概率 1/${s.items.length}`;
+ countUpdate();makeConfetti();setPhase('result');showLoadedPrize();$('again').focus({preventScroll:true});say(`拆到了${name}！${previous?'这是重复款。':'新款已加入收藏。'}`);
  if(!wasComplete&&collectionStats(collected,completedSeries).unique===statsBefore.total){const token=epoch;setTimeout(()=>{if(epoch===token&&phase==='result')showCelebration(completedSeries);},1200);}
 }
 function makeConfetti(){const box=$('confetti');box.replaceChildren();for(let i=0;i<32;i++){const el=document.createElement('i');el.className='confetti-piece';el.style.setProperty('--x',((i*37)%100)+'%');el.style.setProperty('--c',['#ffe289','#65b9ed','#adc967','#f49b86','#fff1cb'][i%5]);el.style.setProperty('--dur',(3+i%4)+'s');el.style.setProperty('--delay',(-i*.13)+'s');box.append(el);}}
@@ -120,7 +130,9 @@ const celebrations=[
  {names:['cherries','carrot','banana','watermelon','peach','apple'],labels:['樱桃姐妹','卜卜仔','香蕉哥','西瓜哥','蜜桃桃','红苹果'],prefix:'celebrate_',cheer:'集齐啦！',subtitle:'六位水果朋友，终于相聚啦！'},
  {names:['orange','berry','banana','pomelo','peach','strawberry','green_apple','cherries'],labels:SERIES[1].items.map(item=>item[0]),prefix:'celebrate_cake_',cheer:'HAPPY 卜‘S DAY！',subtitle:'八位蛋糕朋友，一起庆祝全员到齐！'}
 ];
+let activeCelebrationSeries=0;
 function showCelebration(si=0){
+ activeCelebrationSeries=si;
 
  $('surprise-video-button').hidden=si!==1;if(si===1)warmSurpriseVideo();
  const config=celebrations[si],party=$('fruit-party');party.replaceChildren();party.className='fruit-party'+(si===1?' cake-party':'');
@@ -135,7 +147,11 @@ function showCelebration(si=0){
  config.names.forEach((name,i)=>{const item=document.createElement('div');item.className='party-fruit';item.style.setProperty('--delay',`${i*.065}s`);const image=document.createElement('img');image.src=asset(config.prefix+name);image.alt=config.labels[i];image.decoding='async';item.append(image);party.append(item);});
  $('celebration').showModal();say(`${si+1}.0系列全部集齐！`+config.cheer);
 }
-$('close-celebration').onclick=()=>{$('celebration').close();};
+$('close-celebration').onclick=()=>{
+ if(activeCelebrationSeries===1){say('收下这份快乐！HAPPY 卜‘S DAY！');return;}
+ $('celebration').close();
+};
+$('dismiss-celebration').onclick=home;
 // Load only the selected series after the player chooses; prize images load on reveal.
 
 $('game-notice').onclick=()=>$('notice-dialog').showModal();
@@ -180,5 +196,5 @@ $('surprise-video').addEventListener('stalled',()=>{$('surprise-video-status').t
 
 function warmSurpriseVideo(){
  const video=$('surprise-video');
- if(!(video.src||'').includes('ashin-hbd-lite.mp4')){video.preload='auto';video.src='assets/ashin-hbd-lite.mp4';video.load?.();}
+ if(!(video.src||'').includes('ashin-hbd-balanced.mp4')){video.preload='auto';video.src='assets/ashin-hbd-balanced.mp4';video.load?.();}
 }
