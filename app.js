@@ -34,6 +34,27 @@ if(typeof ResizeObserver!=='undefined'){
  const caseObserver=new ResizeObserver(()=>{if(phase==='select'||phase==='zooming')fitCase();});
  caseObserver.observe($('selection'));
 }
+// Keep decoded images alive and warm only the chosen series, two requests at a time.
+const warmedImages=new Map(),imageQueue=[];let warming=0;
+function warmImage(url,priority='low'){
+ if(warmedImages.has(url))return;
+ const image=new Image();image.fetchPriority=priority;image.decoding='async';warmedImages.set(url,image);
+ image.onload=()=>{image.decode?.().catch(()=>{});};image.src=url;
+}
+function queueSeriesImages(index){
+ const s=SERIES[index];warmImage(asset(s.lid),'high');warmImage(asset(s.front),'high');
+ for(const [,name] of s.items)if(!warmedImages.has(asset(name))&&!imageQueue.includes(asset(name)))imageQueue.push(asset(name));
+ const stats=collectionStats(collected,index);
+ if(stats.unique>=stats.total-2){const c=celebrations[index];for(const name of c.names){const url=asset(c.prefix+name);if(!warmedImages.has(url)&&!imageQueue.includes(url))imageQueue.push(url);}}
+ pumpImages();
+}
+function pumpImages(){
+ while(warming<2&&imageQueue.length){
+  const url=imageQueue.shift();if(warmedImages.has(url))continue;
+  const image=new Image();image.fetchPriority='low';image.decoding='async';warmedImages.set(url,image);warming++;
+  const done=()=>{warming--;pumpImages();};image.onload=()=>{image.decode?.().catch(()=>{});done();};image.onerror=()=>{warmedImages.delete(url);done();};image.src=url;
+ }
+}
 function resetPrizeImage(){
  const image=$('prize');image.hidden=true;image.onload=null;image.onerror=null;image.removeAttribute?.('src');image.alt='';
 }
@@ -41,7 +62,7 @@ function selectSeries(index,zoom=true){
  cancel();resetPrizeImage();seriesIndex=index;const s=SERIES[index],token=epoch;game.style.setProperty('--accent',s.color);game.dataset.series=String(index);
  $('series-caption').textContent=`${s.title} · ${s.items.length} 款`;
  $('probability').textContent=`每款概率 1/${s.items.length} · 独立随机`;
- for(const n of [s.lid,s.front]){const preview=new Image();preview.src=asset(n);}
+ queueSeriesImages(index);
  const image=$('case-image');image.onload=fitCase;image.src=CASE_ARTWORK[index];image.alt=`${s.title}端盒，${s.items.length}个可选盲盒`;
  fitCase();
  const spots=$('hotspots');spots.replaceChildren();
@@ -71,7 +92,7 @@ function finishTear(){
  $('auto-tear').disabled=true;$('auto-tear').hidden=true;$('tear-title').textContent='惊喜马上揭晓…';$('tear-help').textContent='盒盖打开了！';$('open-box').classList.add('is-open');
  tone(760,.15);setTimeout(()=>tone(980,.25),130);
  const prizeIndex=uniformIndex(SERIES[seriesIndex].items.length);
- const preview=new Image();preview.src=asset(SERIES[seriesIndex].items[prizeIndex][1]);
+ warmImage(asset(SERIES[seriesIndex].items[prizeIndex][1]),'high');
  setTimeout(()=>{if(epoch!==token)return;reveal(prizeIndex);},950);
 }
 function reveal(i){
@@ -86,7 +107,7 @@ function reveal(i){
  };
  image.onload=showLoadedPrize;image.src=asset(file);image.alt=name;$('prize-name').textContent=name;$('new-badge').textContent=previous?'又见面啦 · 已拥有 '+collected[id]+' 个':'NEW · 新朋友加入收藏';$('prize-subtitle').textContent=`${s.title} · ${s.kind} · 每款概率 1/${s.items.length}`;
  countUpdate();makeConfetti();setPhase('result');showLoadedPrize();$('again').focus({preventScroll:true});say(`拆到了${name}！${previous?'这是重复款。':'新款已加入收藏。'}`);
- if(!wasComplete&&collectionStats(collected,completedSeries).unique===statsBefore.total){const token=epoch;setTimeout(()=>{if(epoch===token&&phase==='result')showCelebration(completedSeries);},1200);}
+ if(!wasComplete&&collectionStats(collected,completedSeries).unique===statsBefore.total)showCelebration(completedSeries);
 }
 function makeConfetti(){const box=$('confetti');box.replaceChildren();for(let i=0;i<32;i++){const el=document.createElement('i');el.className='confetti-piece';el.style.setProperty('--x',((i*37)%100)+'%');el.style.setProperty('--c',['#ffe289','#65b9ed','#adc967','#f49b86','#fff1cb'][i%5]);el.style.setProperty('--dur',(3+i%4)+'s');el.style.setProperty('--delay',(-i*.13)+'s');box.append(el);}}
 function automaticTear(){if(phase!=='opening')return;cancelAnimationFrame(autoFrame);drag=null;const start=performance.now(),initial=tear,token=epoch;$('auto-tear').disabled=true;const animate=now=>{if(phase!=='opening'||epoch!==token)return;setProgress(initial+(1-initial)*Math.min(1,(now-start)/1250));if(phase==='opening')autoFrame=requestAnimationFrame(animate);};autoFrame=requestAnimationFrame(animate);}
@@ -181,11 +202,15 @@ async function playSurpriseVideo(){
  try{await $('surprise-video').play();}catch{$('surprise-video-status').textContent='请点击播放按钮继续；若无法播放，请检查网络后重试。';$('retry-surprise-video').hidden=false;}
 }
 $('surprise-video-button').onclick=()=>{
- const video=$('surprise-video');warmSurpriseVideo();video.currentTime=0;video.muted=false;
- $('surprise-video-dialog').showModal();playSurpriseVideo();
+ const video=$('surprise-video');
+ $('surprise-video-dialog').showModal();warmSurpriseVideo();video.muted=false;
+ // Reinitialize failed/empty media only after it is visible, without seeking before metadata.
+ if(video.error||video.readyState===0)video.load();
+ if(video.readyState>=1){try{video.currentTime=0;}catch{}}
+ playSurpriseVideo();
 };
 $('surprise-video').addEventListener('ended',returnFromSurprise);
-$('surprise-video').addEventListener('error',()=>{$('surprise-video-status').textContent='视频暂时无法加载，请检查网络或返回后重试。';});
+$('surprise-video').addEventListener('error',()=>{$('surprise-video-status').textContent='视频加载失败，请重试，或点击“切换流畅播放”。';$('retry-surprise-video').hidden=false;});
 $('close-surprise-video').onclick=returnFromSurprise;
 $('retry-surprise-video').onclick=()=>{$('surprise-video').load();playSurpriseVideo();};
 $('surprise-video-dialog').addEventListener('close',stopSurpriseVideo);
@@ -197,4 +222,13 @@ $('surprise-video').addEventListener('stalled',()=>{$('surprise-video-status').t
 function warmSurpriseVideo(){
  const video=$('surprise-video');
  if(!(video.src||'').includes('ashin-hbd-balanced.mp4')){video.preload='auto';video.src='assets/ashin-hbd-balanced.mp4';video.load?.();}
+}
+
+$('surprise-smooth').onclick=()=>{
+ const video=$('surprise-video');video.pause();video.src='assets/ashin-hbd-lite.mp4';video.preload='auto';video.load();playSurpriseVideo();
+};
+
+// Cache same-origin images across visits; media range requests stay with the browser.
+if('serviceWorker' in (window.navigator||{})){
+ window.addEventListener?.('load',()=>{window.navigator.serviceWorker.register('sw.js').catch(()=>{});});
 }
