@@ -9,7 +9,7 @@ const sections=['welcome','selection','opening','result'];
 const key=(s,i)=>`${s}-${i}`;
 function say(text){$('live').textContent=text;}
 function setPhase(next){phase=next;game.dataset.phase=next;sections.forEach(id=>$(id).hidden=({welcome:'welcome',select:'selection',opening:'opening',result:'result'}[next]!==id));}
-function cancel(){epoch++;cancelAnimationFrame(autoFrame);drag=null;}
+function cancel(){$('again').disabled=false;$('change').disabled=false;epoch++;cancelAnimationFrame(autoFrame);drag=null;}
 function tone(freq=600,duration=.12){if(!audioOn)return;try{audioContext??=new(window.AudioContext||window.webkitAudioContext)();audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(.055,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+duration);osc.connect(gain).connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+duration);}catch{}}
 function countUpdate(){const total=SERIES.reduce((sum,s,si)=>sum+s.items.filter((_,i)=>Number(collected[key(si,i)])>0).length,0);$('count').textContent=total;}
 function home(){cancel();$('album').close();$('celebration').close();$('world').style.transform='';setPhase('welcome');$('home').blur();say('老师，请问您想买哪一款盲盒？请选择1.0系列或2.0系列。');}
@@ -99,15 +99,28 @@ function reveal(i){
  const completedSeries=seriesIndex,statsBefore=collectionStats(collected,completedSeries);
  const wasComplete=statsBefore.unique===statsBefore.total;
  const s=SERIES[seriesIndex],[name,file]=s.items[i],id=key(seriesIndex,i),previous=Number(collected[id])||0;collected[id]=previous+1;try{storage.setItem('mojo-collection-v1',JSON.stringify(collected));}catch{}
+ const completesSeries=!wasComplete&&collectionStats(collected,completedSeries).unique===statsBefore.total;
+ let celebrationScheduled=false;
+ if(completesSeries&&completedSeries===1){$('again').disabled=true;$('change').disabled=true;}
  const image=$('prize'),imageToken=epoch;image.hidden=true;
  const showLoadedPrize=()=>{
   if(epoch!==imageToken||phase!=='result'||!image.complete||!image.naturalWidth)return;
-  const show=()=>{if(epoch===imageToken&&phase==='result')image.hidden=false;};
+  const show=()=>{
+   if(epoch!==imageToken||phase!=='result')return;
+   image.hidden=false;
+   if(completesSeries&&completedSeries===1&&!celebrationScheduled){
+    celebrationScheduled=true;
+    setTimeout(()=>{
+     if(epoch!==imageToken||phase!=='result')return;
+     $('again').disabled=false;$('change').disabled=false;showCelebration(1);
+    },2000);
+   }
+  };
   if(image.decode)image.decode().then(show).catch(()=>{if(image.complete&&image.naturalWidth)show();});else show();
  };
  image.onload=showLoadedPrize;image.src=asset(file);image.alt=name;$('prize-name').textContent=name;$('new-badge').textContent=previous?'又见面啦 · 已拥有 '+collected[id]+' 个':'NEW · 新朋友加入收藏';$('prize-subtitle').textContent=`${s.title} · ${s.kind} · 每款概率 1/${s.items.length}`;
  countUpdate();makeConfetti();setPhase('result');showLoadedPrize();$('again').focus({preventScroll:true});say(`拆到了${name}！${previous?'这是重复款。':'新款已加入收藏。'}`);
- if(!wasComplete&&collectionStats(collected,completedSeries).unique===statsBefore.total)showCelebration(completedSeries);
+ if(completesSeries&&completedSeries===0)showCelebration(0);
 }
 function makeConfetti(){const box=$('confetti');box.replaceChildren();for(let i=0;i<32;i++){const el=document.createElement('i');el.className='confetti-piece';el.style.setProperty('--x',((i*37)%100)+'%');el.style.setProperty('--c',['#ffe289','#65b9ed','#adc967','#f49b86','#fff1cb'][i%5]);el.style.setProperty('--dur',(3+i%4)+'s');el.style.setProperty('--delay',(-i*.13)+'s');box.append(el);}}
 function automaticTear(){if(phase!=='opening')return;cancelAnimationFrame(autoFrame);drag=null;const start=performance.now(),initial=tear,token=epoch;$('auto-tear').disabled=true;const animate=now=>{if(phase!=='opening'||epoch!==token)return;setProgress(initial+(1-initial)*Math.min(1,(now-start)/1250));if(phase==='opening')autoFrame=requestAnimationFrame(animate);};autoFrame=requestAnimationFrame(animate);}
